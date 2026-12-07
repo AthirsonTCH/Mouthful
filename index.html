@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Mouthful — criador de LRC</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo">◖◗</span>
+      <span class="name">Mouthful</span>
+      <span class="tag">letras sincronizadas (.lrc)</span>
+    </div>
+    <div class="top-actions">
+      <label class="btn ghost" title="Abrir um .lrc existente para editar">
+        Importar LRC
+        <input type="file" id="lrcFile" accept=".lrc,.txt" hidden>
+      </label>
+      <button class="btn ghost" id="newProject" title="Começar do zero">Novo</button>
+      <button class="btn primary" id="downloadLrc" title="Ctrl+S">Baixar .lrc</button>
+    </div>
+  </header>
+
+  <div id="fileWarning" class="banner" hidden>
+    Você abriu o arquivo direto do disco: o YouTube bloqueia vídeos assim. Abra pelo <b>Mouthful.bat</b>
+    (ele inicia um servidor local em <code>http://localhost:5173</code>). Áudio importado funciona normalmente.
+  </div>
+
+  <main class="layout">
+    <!-- ======== COLUNA ESQUERDA: FONTE E PLAYER ======== -->
+    <section class="panel left">
+      <div class="tabs" role="tablist">
+        <button class="tab active" data-src="yt">YouTube</button>
+        <button class="tab" data-src="file">Arquivo de áudio</button>
+      </div>
+
+      <div class="src-pane" id="srcYt">
+        <form id="ytForm" class="row">
+          <input type="text" id="ytUrl" placeholder="Cole o link do YouTube (ou o ID do vídeo)" autocomplete="off">
+          <button class="btn primary" type="submit">Carregar</button>
+        </form>
+      </div>
+      <div class="src-pane" id="srcFile" hidden>
+        <label class="dropzone" id="dropzone">
+          <input type="file" id="audioFile" accept="audio/*,video/*" hidden>
+          <span class="dz-title">Escolher arquivo de áudio</span>
+          <span class="dz-sub">MP3, M4A, FLAC, WAV, OGG… ou arraste para cá</span>
+        </label>
+      </div>
+
+      <div class="player-box">
+        <div id="ytHolder" class="yt-holder" hidden><div id="ytPlayer"></div></div>
+        <div id="audioInfo" class="audio-info" hidden>
+          <div class="audio-icon">♪</div>
+          <div class="audio-name" id="audioName"></div>
+        </div>
+        <div id="noSource" class="no-source">Nenhuma música carregada</div>
+        <audio id="audio" preload="auto"></audio>
+      </div>
+      <div id="playerMsg" class="player-msg" hidden></div>
+
+      <div class="transport">
+        <input type="range" id="seek" min="0" max="1000" value="0" step="1">
+        <div class="times"><span id="curTime">00:00.00</span><span id="durTime">00:00.00</span></div>
+        <div class="controls">
+          <button class="btn icon" id="back5" title="Voltar 5s (Shift+←)">−5s</button>
+          <button class="btn icon" id="back2" title="Voltar 2s (←)">−2s</button>
+          <button class="btn icon play" id="playPause" title="Play/Pausa (P)">▶</button>
+          <button class="btn icon" id="fwd2" title="Avançar 2s (→)">+2s</button>
+          <button class="btn icon" id="fwd5" title="Avançar 5s (Shift+→)">+5s</button>
+          <select id="rate" title="Velocidade">
+            <option value="0.5">0.5×</option>
+            <option value="0.75">0.75×</option>
+            <option value="1" selected>1×</option>
+            <option value="1.25">1.25×</option>
+          </select>
+        </div>
+      </div>
+
+      <details class="box" open>
+        <summary>Informações da música</summary>
+        <div class="grid2">
+          <label>Título<input type="text" id="metaTi"></label>
+          <label>Artista<input type="text" id="metaAr"></label>
+          <label>Álbum<input type="text" id="metaAl"></label>
+          <label>Autor do LRC<input type="text" id="metaBy"></label>
+        </div>
+      </details>
+
+      <details class="box">
+        <summary>Ajustes de tempo</summary>
+        <label class="inline">
+          Compensar reação
+          <input type="number" id="reaction" step="0.05" value="0" min="0" max="2"> s
+        </label>
+        <p class="hint">Subtraído de cada marcação. Se você costuma apertar atrasado, use 0.10–0.25.</p>
+        <div class="row">
+          <label class="inline">Deslocar todas as marcações
+            <input type="number" id="shiftAmount" step="0.05" value="0.20"> s
+          </label>
+        </div>
+        <div class="row">
+          <button class="btn" id="shiftEarlier">← Adiantar</button>
+          <button class="btn" id="shiftLater">Atrasar →</button>
+        </div>
+      </details>
+
+      <details class="box">
+        <summary>Atalhos de teclado</summary>
+        <ul class="keys">
+          <li><kbd>Espaço</kbd> marcar linha atual e avançar</li>
+          <li><kbd>Backspace</kbd> desfazer última marcação (volta o áudio)</li>
+          <li><kbd>P</kbd> / <kbd>K</kbd> play / pausa</li>
+          <li><kbd>←</kbd> <kbd>→</kbd> −/+ 2s &nbsp; <kbd>Shift</kbd> −/+ 5s</li>
+          <li><kbd>↑</kbd> <kbd>↓</kbd> mover a linha atual</li>
+          <li><kbd>Ctrl</kbd>+<kbd>S</kbd> baixar .lrc</li>
+        </ul>
+      </details>
+    </section>
+
+    <!-- ======== COLUNA DIREITA: LETRA ======== -->
+    <section class="panel right">
+      <div class="tabs" role="tablist">
+        <button class="tab" data-view="edit">1. Letra</button>
+        <button class="tab active" data-view="sync">2. Sincronizar</button>
+        <button class="tab" data-view="lrc">3. LRC</button>
+      </div>
+
+      <!-- EDITAR LETRA -->
+      <div class="view" id="viewEdit" hidden>
+        <p class="hint">Cole a letra, um verso por linha. Linhas vazias são ignoradas (marque
+          “Manter linhas vazias” para usá-las como pausas instrumentais). Se colar um LRC, as marcações são mantidas.</p>
+        <textarea id="lyricsInput" spellcheck="false" placeholder="Cole a letra aqui…"></textarea>
+        <div class="row between">
+          <label class="check"><input type="checkbox" id="keepBlank"> Manter linhas vazias</label>
+          <button class="btn primary" id="applyLyrics">Usar esta letra →</button>
+        </div>
+      </div>
+
+      <!-- SINCRONIZAR -->
+      <div class="view" id="viewSync">
+        <div class="stage">
+          <div class="stage-prev" id="stagePrev"></div>
+          <div class="stage-cur" id="stageCur">Cole a letra na aba “1. Letra”</div>
+          <div class="stage-next" id="stageNext"></div>
+        </div>
+        <div class="sync-bar">
+          <button class="btn mark" id="markBtn" title="Espaço">MARCAR <small>espaço</small></button>
+          <button class="btn" id="undoBtn" title="Backspace">Desfazer</button>
+          <button class="btn" id="insertBlank" title="Insere uma linha vazia (pausa) antes da linha atual">+ Pausa</button>
+          <span class="progress" id="syncProgress">0 / 0</span>
+        </div>
+        <ol class="lines" id="lines"></ol>
+      </div>
+
+      <!-- LRC -->
+      <div class="view" id="viewLrc" hidden>
+        <p class="hint">Edite o LRC à vontade: textos, tempos (<code>[mm:ss.xx]</code>) e tags (<code>[ti:]</code>, <code>[ar:]</code>…).
+          As alterações são aplicadas automaticamente. Linhas sem tempo continuam na lista para você marcar depois.</p>
+        <div id="lrcWarn" class="warn" hidden></div>
+        <textarea id="lrcOutput" spellcheck="false"></textarea>
+        <div class="row">
+          <span class="edit-status" id="lrcStatus"></span>
+          <button class="btn" id="formatLrc" title="Ordena as linhas por tempo e padroniza os tempos">Ordenar e formatar</button>
+          <button class="btn" id="copyLrc">Copiar</button>
+          <button class="btn primary" id="downloadLrc2">Baixar .lrc</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" hidden></div>
+  <script src="app.js"></script>
+</body>
+</html>
